@@ -1,0 +1,3 @@
+<Files ~ "^(config|lib)\.php$">
+    Require all denied
+</Files>

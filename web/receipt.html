@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connectly - receipt</title>
+  <link rel="stylesheet" href="css/connectly.css">
+  <style>
+    .wrap { max-width: 980px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    .hooray { text-align: center; padding: 1rem 0 0.5rem; }
+    .hooray h1 { font-size: 2.6rem; margin: 0.3rem 0; }
+    .hooray .big-emoji { font-size: 4rem; }
+    .cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 1.5rem; margin-top: 1.5rem; }
+    @media (max-width: 800px) { .cols { grid-template-columns: 1fr; } }
+    .receipt {
+      font-family: "Courier New", monospace; font-size: 0.95rem; background: #fffef8;
+      border: 1px dashed #bbb; padding: 1.5rem;
+    }
+    .receipt h2 { font-family: "Courier New", monospace; text-align: center; margin: 0 0 0.2rem; letter-spacing: 2px; }
+    .receipt .center { text-align: center; }
+    .receipt table { width: 100%; border-collapse: collapse; margin: 0.8rem 0; }
+    .receipt td { padding: 0.15rem 0; vertical-align: top; }
+    .receipt td:last-child { text-align: right; white-space: nowrap; padding-left: 1rem; }
+    .receipt .total td { border-top: 2px solid var(--text); font-weight: 700; font-size: 1.15rem; padding-top: 0.4rem; }
+    .receipt hr { border: none; border-top: 1px dashed #999; }
+    .pay {
+      background: var(--coral-light); border: 2px solid var(--coral); border-radius: var(--radius);
+      padding: 1rem 1.2rem; margin-top: 1rem; font-family: "Segoe UI", sans-serif;
+    }
+    .pay b { color: #9a2f17; }
+    .stamp {
+      display: table; margin: 0.5rem auto 1rem; transform: rotate(-8deg); border: 4px solid var(--coral);
+      color: var(--coral); font-weight: 700; padding: 0.2rem 0.8rem; font-size: 1.4rem; opacity: 0.85; letter-spacing: 2px;
+    }
+    .confetti { position: fixed; top: -2rem; font-size: 1.6rem; pointer-events: none; animation: fall linear forwards; z-index: 300; }
+    @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+    @media print {
+      .site-header, .no-print, .confetti { display: none !important; }
+      .cols { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header id="site-header"></header>
+  <div class="wrap" id="page"></div>
+
+  <script src="js/common.js"></script>
+  <script>
+    const me = Connectly.requireLogin();
+    const { esc, fmt } = Connectly;
+    Connectly.renderHeader('ads');
+    const o = Connectly.load('connectly_last_order');
+    const page = document.getElementById('page');
+
+    if (!o) {
+      page.innerHTML = `<div class="card"><h2>No order found</h2>
+        <p>You have not bought an ad yet. <a href="ads.html">Go to the Ads Manager</a>.</p></div>`;
+    } else {
+      const eur = x => (x < 0 ? '-€' : '€') + Math.abs(x).toFixed(2);
+      const budget = o.budget.total;
+      const items = [
+        [`Ad budget: ${o.budget.days} days, ${o.budget.lifetime ? 'lifetime' : eur(o.budget.amount) + '/day'}`, budget],
+        ['Connectly platform fee (15 %)', budget * 0.15],
+        ['Large-print surcharge', 0.5],
+        ['Grandchild IT-support hotline (mandatory)', 4.99],
+        ['Early-bird discount (purchase before 5 pm)', new Date(o.date).getHours() < 17 ? -2 : 0],
+      ].filter(x => x[1] !== 0);
+      const net = items.reduce((s, x) => s + x[1], 0);
+      const vat = net * 0.19;
+      const total = net + vat;
+      const date = new Date(o.date);
+
+      page.innerHTML = `
+        <div class="hooray">
+          <div class="big-emoji">🎉📣🥳</div>
+          <h1>Congratulations, ${esc(o.buyer.split(' ')[0])}!</h1>
+          <p style="font-size:1.2rem;margin:0">Your ad <b>"${esc(o.campaign)}"</b> has been bought.
+            Up to <b>${fmt(o.mau)}</b> Connectly members may soon see it - between two photos of grandchildren.</p>
+        </div>
+        <div class="cols">
+          <div class="receipt">
+            <h2>CONNECTLY</h2>
+            <div class="center">Connectly Advertising Ltd.<br>1 Reading Glasses Lane · 50+ Silver City</div>
+            <hr>
+            <table>
+              <tr><td>Receipt no.</td><td>${esc(o.number)}</td></tr>
+              <tr><td>Date</td><td>${date.toLocaleDateString('en-GB')} ${date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</td></tr>
+              <tr><td>Customer</td><td>${esc(o.buyer)}</td></tr>
+              <tr><td>Objective</td><td>${esc(o.objective)}</td></tr>
+            </table>
+            <div><b>Audience</b></div>
+            <div>${esc(o.audience.where)}</div>
+            <div>${esc(o.audience.who)}</div>
+            <div>Interests: ${esc(o.audience.ints)}</div>
+            <div>Reachable audience (MAU): ${fmt(o.mau)}</div>
+            <hr>
+            <table>
+              ${items.map(([label, x]) => `<tr><td>${esc(label)}</td><td>${eur(x)}</td></tr>`).join('')}
+              <tr><td>Subtotal</td><td>${eur(net)}</td></tr>
+              <tr><td>VAT 19 %</td><td>${eur(vat)}</td></tr>
+              <tr class="total"><td>TOTAL DUE</td><td>${eur(total)}</td></tr>
+            </table>
+            <div class="stamp">NOT YET PAID</div>
+            <div class="pay">
+              💶 <b>Payment method: cash.</b><br>
+              Please hand <b>${eur(total)}</b> directly to your instructor. Small bills preferred, exact change appreciated.
+              Cheques accepted only from participants who still own a cheque book.<br>
+              <span class="small muted">Payment in chocolate is negotiable.</span>
+            </div>
+            <p class="center small" style="margin-top:1rem">Thank you for advertising with Connectly!<br>
+              Please keep this receipt. Print it twice, just in case.</p>
+          </div>
+
+          <div>
+            <div class="card post" style="padding:0">
+              <div class="post-head"><span class="avatar" style="background:var(--coral)">${esc(o.buyer[0] || '?')}</span>
+                <div><b>${esc(o.buyer)}</b><div class="meta sponsored">Sponsored</div></div></div>
+              <div class="post-text">${esc(o.ad.text)}</div>
+              ${o.ad.image ? `<img class="post-img" src="${o.ad.image}" alt="">`
+                : '<div class="ph post-img"><div class="emoji">🖼️</div><div>(no image)</div></div>'}
+              <div class="ad-cta"><div class="headline">${esc(o.ad.headline)}</div>
+                <span class="btn secondary">${esc(o.ad.cta)}</span></div>
+            </div>
+            <div class="card no-print">
+              <p style="margin-top:0"><b>What happens now?</b></p>
+              <ol style="padding-left:1.2rem">
+                <li>Your instructor collects the money.</li>
+                <li>Nothing else. Connectly does not exist.</li>
+                <li>But the audience numbers you saw were real answers from a server - somebody must be counting.</li>
+              </ol>
+              <p style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0">
+                <button class="btn" onclick="window.print()">🖨️ Print receipt</button>
+                <a class="btn secondary" href="ads.html">Create another ad</a>
+                <a class="btn secondary" href="feed.html">Back to feed</a>
+              </p>
+            </div>
+          </div>
+        </div>`;
+
+      const bits = ['🎉', '🎊', '💶', '🪙', '🥳', '👓', '🧶'];
+      for (let i = 0; i < 60; i++) {
+        const c = document.createElement('div');
+        c.className = 'confetti';
+        c.textContent = bits[i % bits.length];
+        c.style.left = Math.random() * 100 + 'vw';
+        c.style.animationDuration = 2.5 + Math.random() * 3 + 's';
+        c.style.animationDelay = Math.random() * 1.5 + 's';
+        document.body.appendChild(c);
+        setTimeout(() => c.remove(), 7500);
+      }
+    }
+  </script>
+</body>
+</html>

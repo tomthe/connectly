@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connectly - profile</title>
+  <link rel="stylesheet" href="css/connectly.css">
+  <style>
+    .profile { max-width: 960px; margin: 0 auto; padding: 0 1rem 2rem; }
+    .cover { height: 300px; border-radius: 0 0 var(--radius) var(--radius); overflow: hidden; }
+    .cover img, .cover .ph { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
+    .head { display: flex; gap: 1.5rem; align-items: flex-end; margin: -80px 1.5rem 1rem; flex-wrap: wrap; }
+    .head h1 { margin: 0; font-size: 2.2rem; }
+    .head .actions { margin-left: auto; display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .cols { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 1.2rem; }
+    .friends { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+    .friends a { text-align: center; color: var(--text); text-decoration: none; font-size: 0.8rem; }
+    .friends .avatar { width: 100%; height: auto; aspect-ratio: 1; border-radius: 12px; font-size: 1.5rem; }
+    .about p { margin: 0.4rem 0; }
+    @media (max-width: 800px) {
+      .cols { grid-template-columns: 1fr; }
+      .cover { height: 200px; }
+      .head { margin-top: -60px; }
+    }
+  </style>
+</head>
+<body>
+  <header id="site-header"></header>
+  <div class="profile" id="profile"></div>
+
+  <script src="js/common.js"></script>
+  <script src="js/data.js"></script>
+  <script>
+    const me = Connectly.requireLogin();
+    const { esc, avatar, picture } = Connectly;
+    let id = new URLSearchParams(location.search).get('id');
+    const ids = Object.keys(PEOPLE);
+    if (id !== 'me' && !PEOPLE[id]) id = ids[Math.floor(Math.random() * ids.length)];
+    Connectly.renderHeader(id === 'me' ? 'me' : '');
+
+    const p = id === 'me' ? {
+      name: me.name, age: '50+ (we never ask)', place: 'Somewhere nice', job: 'Connectly member',
+      joined: new Date(me.since).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }),
+      bio: 'This is your profile. Advertisers cannot see it - they only see how many people are like you.',
+      interests: ['(none selected yet)'], facts: ['Logged in with any password, like everyone else'],
+      coverEmoji: '🌄', cover: 'img/covers/me.jpg',
+    } : PEOPLE[id];
+    document.title = `Connectly - ${p.name}`;
+
+    const posts = id === 'me' ? [] : POSTS.filter(x => x.by === id);
+    const friends = ids.filter(x => x !== id).slice(0, 6);
+
+    document.getElementById('profile').innerHTML = `
+      <div class="cover">${picture(p.cover, p.coverEmoji, p.name)}</div>
+      <div class="head">
+        ${avatar(p, 'large')}
+        <div><h1>${esc(p.name)}</h1><div class="muted">${friends.length * 37 + 12} friends · ${esc(p.place)}</div></div>
+        <div class="actions">
+          ${id === 'me' ? '<a class="btn" href="feed.html">Back to feed</a>' : `
+          <button class="btn" data-msg="Friend request sent. ${esc(p.name.split(' ')[0])} will accept once they find their glasses.">➕ Add friend</button>
+          <button class="btn secondary" data-msg="Message sent. Expect a reply by letter.">✉️ Message</button>
+          <button class="btn secondary" data-msg="You poked ${esc(p.name.split(' ')[0])}. Gently. As one does.">👉 Poke (gently)</button>`}
+        </div>
+      </div>
+      <div class="cols">
+        <div>
+          <div class="card about"><h3 style="margin-top:0">About</h3>
+            <p>${esc(p.bio)}</p>
+            <p>💼 ${esc(p.job)}</p>
+            <p>🎂 Age ${esc(p.age)}</p>
+            <p>🏠 Lives in ${esc(p.place)}</p>
+            <p>🗓️ On Connectly since ${esc(p.joined)}</p>
+          </div>
+          <div class="card"><h3 style="margin-top:0">Interests</h3>
+            ${p.interests.map(i => `<span class="chip">${esc(i)}</span>`).join('')}
+            <p class="muted small">Advertisers can target these interests in the
+              <a href="ads.html">Ads Manager</a>.</p></div>
+          <div class="card"><h3 style="margin-top:0">Fun facts</h3>
+            <ul style="padding-left:1.2rem;margin:0">${p.facts.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>
+          <div class="card"><h3 style="margin-top:0">Friends</h3><div class="friends">
+            ${friends.map(f => `<a href="profile.html?id=${f}">${avatar(PEOPLE[f])}<div>${esc(PEOPLE[f].name)}</div></a>`).join('')}
+          </div></div>
+        </div>
+        <div>
+          ${posts.length ? posts.map(x => `<div class="card post">
+            <div class="post-head">${avatar(p)}<div><b>${esc(p.name)}</b><div class="meta">${esc(x.time)} · 🌍 Public</div></div></div>
+            <div class="post-text">${esc(x.text)}</div>
+            ${x.img ? picture(x.img, x.emoji, x.caption, 'post-img') : ''}
+            <div class="post-stats"><span>👍❤️ ${x.likes}</span><span>${x.comments.length} comments</span></div>
+          </div>`).join('') : `<div class="card"><p>No posts yet. ${id === 'me'
+            ? 'Go to the <a href="feed.html">feed</a> and say hello!' : ''}</p></div>`}
+        </div>
+      </div>`;
+
+    document.querySelectorAll('[data-msg]').forEach(b => b.addEventListener('click', () => Connectly.toast(b.dataset.msg)));
+  </script>
+</body>
+</html>

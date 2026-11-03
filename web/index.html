@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connectly - log in</title>
+  <link rel="stylesheet" href="css/connectly.css">
+  <style>
+    .landing { min-height: 100vh; display: grid; grid-template-columns: 1.3fr 1fr; }
+    .hero { position: relative; overflow: hidden; background: var(--teal); }
+    .hero img, .hero .ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .hero .overlay {
+      position: absolute; left: 0; right: 0; bottom: 0; padding: 2.5rem;
+      background: linear-gradient(transparent, rgba(10, 40, 45, 0.85)); color: #fff;
+    }
+    .hero .overlay h1 { font-size: 2.6rem; margin: 0 0 0.5rem; }
+    .hero .overlay p { font-size: 1.2rem; margin: 0; max-width: 34em; }
+    .side { display: flex; flex-direction: column; justify-content: center; padding: 2rem 3rem; }
+    .side .logo { color: var(--teal); font-size: 3.4rem; }
+    .side .tagline { font-size: 1.3rem; margin: 0 0 1.5rem; }
+    .login input {
+      width: 100%; padding: 0.8rem 1rem; margin-bottom: 0.8rem;
+      border: 2px solid var(--line); border-radius: 12px; font-size: 1.1rem;
+    }
+    .login input:focus { border-color: var(--teal); outline: none; }
+    .login .btn { width: 100%; font-size: 1.25rem; padding: 0.7rem; }
+    .login .or { text-align: center; color: var(--muted); margin: 1rem 0; }
+    .features { list-style: none; padding: 0; margin: 1.5rem 0 0; }
+    .features li { margin: 0.4rem 0; }
+    footer { color: var(--muted); font-size: 0.8rem; margin-top: 2rem; }
+    @media (max-width: 860px) {
+      .landing { grid-template-columns: 1fr; }
+      .hero { min-height: 300px; }
+      .hero .overlay h1 { font-size: 1.8rem; }
+      .side { padding: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="landing">
+    <div class="hero" id="hero"></div>
+
+    <div class="side">
+      <div class="logo">connectly<span style="color:var(--coral)">.</span></div>
+      <p class="tagline">Stay connected. Stay curious.<br><span class="muted">Find your reading glasses.</span></p>
+
+      <form class="card login" id="login" autocomplete="off">
+        <input id="user" placeholder="E-mail or phone number" aria-label="E-mail or phone number">
+        <input id="pass" type="password" placeholder="Password (we will not tell anyone)" aria-label="Password">
+        <button class="btn big" type="submit">Log in</button>
+        <p style="text-align:center;margin:0.8rem 0 0">
+          <a href="#" id="forgot">Forgot your password?</a>
+        </p>
+        <div class="or">- or -</div>
+        <button class="btn coral" type="button" id="signup">Create a new account</button>
+      </form>
+
+      <ul class="features">
+        <li>🧶 Share your hobbies with people who also have time for them</li>
+        <li>📸 Unlimited photos of grandchildren. Truly unlimited.</li>
+        <li>🔠 Large letters. Even larger buttons.</li>
+        <li>☎️ Video calls that start with "Can you hear me?"</li>
+      </ul>
+      <footer>Connectly is a fictional social network made for a teaching exercise. Any login works.</footer>
+    </div>
+  </div>
+
+  <script src="js/common.js"></script>
+  <script>
+    document.getElementById('hero').innerHTML =
+      Connectly.picture('img/landing.jpg', '👵👴☕📱', 'Friends having coffee') +
+      `<div class="overlay"><h1>Where the 50+ generation gets together.</h1>
+       <p>Old friends, new friends, and that one cousin who comments on everything.
+       Almost 500 million members - and every single one of them remembers when all of this was fields.</p></div>`;
+
+    const go = () => {
+      const s = Connectly.login(document.getElementById('user').value.trim());
+      location.href = 'feed.html?welcome=' + encodeURIComponent(s.name);
+    };
+    document.getElementById('login').addEventListener('submit', e => { e.preventDefault(); go(); });
+    document.getElementById('signup').addEventListener('click', go);
+    document.getElementById('forgot').addEventListener('click', e => {
+      e.preventDefault();
+      Connectly.modal('Forgot your password?', '<p>Don\'t worry - so did we. On Connectly, <b>every</b> password is correct.</p>' +
+        '<p class="muted small">Please do not do this on real websites.</p>');
+    });
+    if (Connectly.session()) document.getElementById('user').value = Connectly.session().login || '';
+  </script>
+</body>
+</html>

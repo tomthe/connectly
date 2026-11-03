@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connectly Ads Manager</title>
+  <link rel="stylesheet" href="css/connectly.css">
+  <style>
+    :root { font-size: 16px; }   /* business tools: small print, as usual */
+    body { background: #f0f2f5; }
+    .subbar {
+      background: #fff; border-bottom: 1px solid var(--line); padding: 0.6rem 1.5rem;
+      display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+    }
+    .subbar .crumbs { font-weight: 700; }
+    .subbar .crumbs span { color: var(--muted); font-weight: 400; }
+    .steps { display: flex; gap: 0.4rem; margin-left: auto; flex-wrap: wrap; }
+    .steps a {
+      padding: 0.25rem 0.8rem; border-radius: 999px; background: var(--bg);
+      color: var(--text); text-decoration: none; font-size: 0.85rem; border: 1px solid var(--line);
+    }
+    .steps a.done { background: var(--teal-light); border-color: var(--teal); }
+    .ads-layout {
+      display: grid; grid-template-columns: minmax(0, 760px) 360px; gap: 1.5rem;
+      justify-content: center; padding: 1.5rem;
+    }
+    .panel { position: sticky; top: 80px; align-self: start; }
+    @media (max-width: 1100px) {
+      .ads-layout { grid-template-columns: minmax(0, 1fr); }
+      .panel { position: static; }
+    }
+    section.card { padding: 1.4rem 1.6rem; scroll-margin-top: 90px; }
+    section h2 { margin: 0 0 0.3rem; font-size: 1.4rem; display: flex; align-items: center; gap: 0.6rem; }
+    section h2 .num {
+      display: inline-flex; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--teal);
+      color: #fff; align-items: center; justify-content: center; font-size: 1rem; font-family: "Segoe UI", sans-serif;
+    }
+    section h3 { font-family: "Segoe UI", sans-serif; font-size: 1rem; margin: 1.3rem 0 0.4rem; }
+    .field label { display: block; font-weight: 600; margin: 0.9rem 0 0.3rem; }
+    .field input[type=text], .field input[type=url], .field input[type=number], .field input[type=date],
+    .field textarea, .field select, .search {
+      width: 100%; padding: 0.55rem 0.7rem; border: 1px solid #ccd0d5; border-radius: 8px; background: #fff;
+    }
+    .field textarea { min-height: 90px; resize: vertical; }
+    .objectives { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0.7rem; }
+    .objective {
+      border: 2px solid #ccd0d5; border-radius: 12px; padding: 0.8rem; cursor: pointer; background: #fff;
+      text-align: left;
+    }
+    .objective .t { font-weight: 700; }
+    .objective .r { font-size: 0.8rem; color: var(--teal); text-transform: uppercase; letter-spacing: 0.5px; }
+    .objective .d { font-size: 0.85rem; color: var(--muted); }
+    .objective.on { border-color: var(--teal); background: var(--teal-light); }
+    .loc-box { position: relative; }
+    .suggest {
+      position: absolute; left: 0; right: 0; top: 100%; z-index: 10; background: #fff;
+      border: 1px solid #ccd0d5; border-radius: 8px; box-shadow: var(--shadow); max-height: 280px; overflow: auto;
+    }
+    .suggest div { padding: 0.5rem 0.8rem; cursor: pointer; }
+    .suggest div:hover, .suggest div.hl { background: var(--teal-light); }
+    .suggest small { color: var(--muted); }
+    .chips { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.5rem; min-height: 1.5rem; }
+    .chip button { background: none; border: none; cursor: pointer; color: inherit; padding: 0 0 0 0.3rem; font-weight: 700; }
+    .row { display: flex; gap: 0.8rem; flex-wrap: wrap; align-items: center; }
+    .row > * { flex: 1; min-width: 140px; }
+    .seg { display: inline-flex; border: 1px solid #ccd0d5; border-radius: 8px; overflow: hidden; }
+    .seg button { border: none; background: #fff; padding: 0.5rem 1.2rem; cursor: pointer; border-right: 1px solid #ccd0d5; }
+    .seg button:last-child { border-right: none; }
+    .seg button.on { background: var(--teal); color: #fff; }
+    .icat { margin: 0.6rem 0 0.2rem; font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .ichip {
+      border: 1px solid #ccd0d5; background: #fff; border-radius: 999px; padding: 0.3rem 0.8rem;
+      margin: 0.15rem; cursor: pointer; font-size: 0.9rem;
+    }
+    .ichip.on { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .gauge { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--coral), var(--sun), #3d8b4f); position: relative; margin: 1.6rem 0 0.3rem; }
+    .gauge .needle {
+      position: absolute; top: -8px; width: 4px; height: 26px; background: var(--text); border-radius: 2px;
+      transition: left 0.4s; left: 50%;
+    }
+    .gauge-labels { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--muted); }
+    .mau-label { margin-top: 1.2rem; color: var(--muted); font-size: 0.9rem; }
+    .mau { font-size: 2.3rem; font-weight: 700; font-family: Georgia, serif; line-height: 1.1; }
+    .mau.loading { opacity: 0.4; }
+    .est { margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px solid var(--line); }
+    .est b { font-size: 1.2rem; }
+    .disclaimer { font-size: 0.75rem; color: var(--muted); margin-top: 0.8rem; }
+    .error { background: var(--coral-light); color: #9a2f17; border-radius: 8px; padding: 0.6rem 0.8rem; margin-top: 0.8rem; font-size: 0.9rem; }
+    .preview .post-img { max-height: 260px; }
+    .preview .ph { min-height: 180px; }
+    .summary td { padding: 0.25rem 0.6rem 0.25rem 0; vertical-align: top; }
+    .summary td:first-child { color: var(--muted); white-space: nowrap; }
+    .upload { border: 2px dashed #ccd0d5; border-radius: 10px; padding: 1rem; text-align: center; cursor: pointer; background: var(--bg); }
+    .upload img { max-width: 100%; max-height: 180px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <header id="site-header"></header>
+  <div class="subbar">
+    <div class="crumbs">📣 Ads Manager <span>› New campaign › New ad set › New ad</span></div>
+    <div class="steps">
+      <a href="#s-objective" data-step="objective">1 Objective</a>
+      <a href="#s-audience" data-step="audience">2 Audience</a>
+      <a href="#s-creative" data-step="creative">3 Ad</a>
+      <a href="#s-budget" data-step="budget">4 Budget</a>
+      <a href="#s-buy" data-step="buy">5 Buy</a>
+    </div>
+  </div>
+
+  <div class="ads-layout">
+    <main>
+      <div id="api-error"></div>
+
+      <section class="card" id="s-objective">
+        <h2><span class="num">1</span> Campaign objective</h2>
+        <p class="muted">What do you want people to do when they see your ad?</p>
+        <div class="objectives" id="objectives"></div>
+        <div class="field"><label for="campaign-name">Campaign name</label>
+          <input type="text" id="campaign-name" value="My first Connectly campaign"></div>
+      </section>
+
+      <section class="card" id="s-audience">
+        <h2><span class="num">2</span> Audience</h2>
+        <p class="muted">Define who you want to see your ads. The reachable audience on the right updates as you go.</p>
+
+        <h3>📍 Locations</h3>
+        <div class="loc-box">
+          <input class="search" id="loc-search" placeholder="Search countries, e.g. Germany" autocomplete="off">
+          <div class="suggest" id="loc-suggest" hidden></div>
+        </div>
+        <div class="row" style="margin-top:0.5rem">
+          <select id="region-add" class="search"><option value="">+ Add a whole region...</option></select>
+          <button class="btn secondary" id="loc-clear" style="flex:0 0 auto">Clear all</button>
+        </div>
+        <div class="chips" id="loc-chips"></div>
+
+        <div id="age-block">
+          <h3>🎂 Age</h3>
+          <div style="display:flex;gap:0.6rem;align-items:center">
+            <select id="age-min" class="search" style="width:6em"></select><span>to</span><select id="age-max" class="search" style="width:6em"></select>
+          </div>
+        </div>
+
+        <h3>🚻 Gender</h3>
+        <div class="seg" id="gender">
+          <button data-g="all" class="on">All</button><button data-g="female">Women</button><button data-g="male">Men</button>
+        </div>
+
+        <h3>🎯 Detailed targeting</h3>
+        <p class="muted small" style="margin:0">Include people who match <b>at least one</b> of the selected interests.
+          Leave empty to reach everybody.</p>
+        <input class="search" id="int-search" placeholder="Search interests" style="margin-top:0.5rem">
+        <div id="interests"></div>
+      </section>
+
+      <section class="card" id="s-creative">
+        <h2><span class="num">3</span> Your ad</h2>
+        <div class="field"><label for="ad-text">Primary text</label>
+          <textarea id="ad-text" maxlength="500">Tired of small print? Our new product has big letters, big buttons and a big heart.</textarea></div>
+        <div class="field"><label for="ad-headline">Headline</label>
+          <input type="text" id="ad-headline" maxlength="80" value="Try it free for 30 days"></div>
+        <div class="field"><label>Image</label>
+          <label class="upload" id="upload"><input type="file" id="ad-image" accept="image/*" hidden>
+            <span id="upload-label">📷 Click to upload an image (JPG or PNG)</span></label></div>
+        <div class="row">
+          <div class="field"><label for="ad-cta">Call to action</label>
+            <select id="ad-cta">
+              <option>Learn more</option><option>Shop now</option><option>Sign up</option>
+              <option>Book now</option><option>Call us (landline)</option>
+            </select></div>
+          <div class="field"><label for="ad-url">Website</label>
+            <input type="url" id="ad-url" value="https://www.example.com"></div>
+        </div>
+      </section>
+
+      <section class="card" id="s-budget">
+        <h2><span class="num">4</span> Budget &amp; schedule</h2>
+        <div class="row">
+          <div class="field"><label for="budget-type">Budget</label>
+            <select id="budget-type"><option value="daily">Daily budget</option><option value="lifetime">Lifetime budget</option></select></div>
+          <div class="field"><label for="budget">Amount (€)</label>
+            <input type="number" id="budget" min="1" step="1" value="20"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label for="start">Start</label><input type="date" id="start"></div>
+          <div class="field"><label for="end">End</label><input type="date" id="end"></div>
+        </div>
+        <p id="budget-summary" class="muted"></p>
+      </section>
+
+      <section class="card" id="s-buy">
+        <h2><span class="num">5</span> Review &amp; buy</h2>
+        <table class="summary" id="summary"></table>
+        <p style="margin-top:1.2rem"><button class="btn coral big" id="buy">💳 Buy ad</button></p>
+        <p class="muted small">By clicking "Buy ad" you agree to the Connectly Terms, which nobody has ever read.</p>
+      </section>
+    </main>
+
+    <aside class="panel">
+      <div class="card">
+        <b>Audience definition</b>
+        <div class="gauge"><div class="needle" id="needle"></div></div>
+        <div class="gauge-labels"><span>Specific</span><span>Broad</span></div>
+        <div class="mau-label">Reachable Audience (MAU)</div>
+        <div class="mau" id="mau">-</div>
+        <div class="muted small" id="mau-note"></div>
+        <div id="panel-error"></div>
+        <div class="est" id="est"></div>
+        <p class="disclaimer">MAU = monthly active users. Estimates are based on Connectly data and are not designed
+          to match population or census estimates.</p>
+      </div>
+      <div class="card preview">
+        <b>Ad preview</b>
+        <div id="preview" style="margin:0.6rem -1.2rem -1rem"></div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="js/common.js"></script>
+  <script src="js/ads.js"></script>
+</body>
+</html>

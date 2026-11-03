@@ -1,0 +1,2 @@
+# The raw data must not be downloadable; only the API may read it.
+Require all denied

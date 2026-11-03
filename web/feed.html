@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connectly - feed</title>
+  <link rel="stylesheet" href="css/connectly.css">
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <div class="layout">
+    <aside class="sidebar left" id="left"></aside>
+
+    <main>
+      <div class="card composer">
+        <div style="display:flex;gap:0.8rem;align-items:flex-start">
+          <span id="me-avatar"></span>
+          <textarea id="compose" placeholder=""></textarea>
+        </div>
+        <div class="row">
+          <span class="hint" id="compose-hint"></span>
+          <button class="btn" id="post-btn">Post</button>
+        </div>
+      </div>
+      <div id="feed"></div>
+    </main>
+
+    <aside class="sidebar right" id="right"></aside>
+  </div>
+
+  <script src="js/common.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/feed.js"></script>
+</body>
+</html>
