@@ -2,10 +2,6 @@
 
 Instructor material. Open `debiasing.Rproj` (all scripts run from the project root; tidyverse + jsonlite).
 
-A second version of the same exercise, with researchers and scholarly migration (SMD/OpenAlex) as the hidden
-truth, is in [smd/](smd/README.md). The previous version of this exercise (population 50–69, three bias
-variants, validation rounds) is in `_archive_50plus/`.
-
 ## Story told to students
 
 The (fictional) social network **Connectly** has an Ads Manager that shows the reachable audience
