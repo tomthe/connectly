@@ -1,40 +1,37 @@
-# Build the ground truth, apply the artificial bias, write student/instructor files.
-# Run from the project root.
+# Build the ground truth, apply the hidden bias, write the "previously scraped" dataset.
+# Run from the project root after 01_download.R.
 #
-# Story told to students: we scraped the (fictional) social network "Connectly" and counted
-# user profiles per country and sex. For a few countries we know the true size of the
-# group these users belong to (`true_count`). Students are NOT told what that group is.
-# Hidden truth: World Bank population aged 50-69, 2024.
+# Story told to students: Connectly's Ads Manager shows the reachable audience (monthly active
+# users, MAU) for any country x gender x age group. In class we scrape the current (2026) numbers;
+# in addition, students get a dataset "scraped previously" for 2010, 2015, 2020 and 2026.
 #
-# Bias model (log scale), per country c and sex s; net = share of internet users (0-1):
+# Hidden truth: World Bank population by country, sex and 5-year age group (UN WPP estimates,
+# projection for 2026). Everybody aged 20+ can be on Connectly.
 #
-#   log(users) = log(true_count) + log(base) + b_net * log(net)
-#                + [female] * b_fem * log(net)           gender gap where internet use is low
-#                + u_c       u_c  ~ N(0, sd_country)       country idiosyncrasy (both sexes)
-#                + e_cs      e_cs ~ N(0, sd_noise)          noise
-#   then: platform (almost) blocked in a few countries, rounded to 2 significant digits,
-#         floor at 1,000 (the website shows "< 1,000").
+# Bias model (no noise, no gender difference, the same in every year), per country c, year t,
+# age group a:
 #
-# Three variants with the same random draws, only scaled differently:
-#   easy   - internet only, little noise
-#   medium - + gender gap, 2 blocked countries, moderate noise   (recommended)
-#   hard   - + 4 blocked countries, more noise
+#   coverage = age_factor(a) * net(c, t)
+#   age_factor = (age - 20) / 80    linear: 0 % at exact age 20, 100 % at age 100,
+#                                   evaluated at the middle of the age group
+#                                   (20-24 -> 22.5 -> 3.1 %; 80+ -> mean age 85 assumed -> 81 %)
+#   net        = share of internet users (WDI; gaps interpolated, 2026 extrapolated, see below)
+#   users      = pop * coverage
+#
+# then, like the Ads Manager: the sum over the requested cells is rounded to 2 significant
+# digits and floored at 1,000 (the website shows "< 1,000", the dataset contains 1000).
 
 library(tidyverse)
 library(jsonlite)
 
-SEED <- 20261102
-YEAR <- 2024
+YEARS <- c(2010, 2015, 2020, 2026)
 FLOOR <- 1000
-
-VARIANTS <- list(
-  easy   = list(base = 0.7, b_net = 1.5, b_fem = 0,   sd_country = 0.05, sd_noise = 0.02,
-                blocked = numeric(0)),
-  medium = list(base = 0.7, b_net = 1.5, b_fem = 0.5, sd_country = 0.08, sd_noise = 0.03,
-                blocked = c(CHN = 0.01, IRN = 0.02)),
-  hard   = list(base = 0.7, b_net = 1.5, b_fem = 0.5, sd_country = 0.15, sd_noise = 0.05,
-                blocked = c(CHN = 0.01, IRN = 0.02, PRK = 0.001, TKM = 0.01))
-)
+AGE_ZERO <- 20        # coverage 0 at this exact age ...
+AGE_FULL <- 100       # ... and 1 (times net) at this age
+MEAN_AGE_80UP <- 85   # assumed mean age in the open age group 80+
+MAX_TREND <- 0.3      # max. yearly increase of logit(internet share) when extrapolating
+SCRAPE_AGES <- c("20-24", "25-29", "30-34", "35-39", "40-44", "45-49", "50-54", "55-59",
+                 "60-64", "65+")   # as offered on the website (65+ = open)
 
 OECD <- c("AUS", "AUT", "BEL", "CAN", "CHL", "COL", "CRI", "CZE", "DNK", "EST", "FIN",
           "FRA", "DEU", "GRC", "HUN", "ISL", "IRL", "ISR", "ITA", "JPN", "KOR", "LVA",
@@ -42,103 +39,136 @@ OECD <- c("AUS", "AUT", "BEL", "CAN", "CHL", "COL", "CRI", "CZE", "DNK", "EST", 
           "SWE", "CHE", "TUR", "GBR", "USA")
 
 countries <- read_csv("data/raw/countries.csv", show_col_types = FALSE)
+pop <- read_csv("data/raw/pop_age.csv", show_col_types = FALSE) |>
+  filter(iso3 %in% countries$iso3, year %in% YEARS)
 wdi <- read_csv("data/raw/wdi_long.csv", show_col_types = FALSE) |>
   filter(iso3 %in% countries$iso3)
 
-# ---- ground truth: population 50-69 by sex ----
-truth <- wdi |>
-  filter(year == YEAR, str_detect(indicator, "^SP\\.POP\\.\\d{4}\\.(FE|MA)$")) |>
-  mutate(sex = if_else(str_ends(indicator, "FE"), "female", "male")) |>
-  summarise(true_count = sum(value), .by = c(iso3, sex)) |>
-  filter(true_count > 0) |>
-  arrange(iso3, sex)
+# ---- ground truth: population 20+ by country, sex, age group, year ----
+# keep countries with complete, positive age data in every year
+complete <- pop |>
+  summarise(ok = all(!is.na(pop) & pop > 0) && n() == length(YEARS) * 2 * 13, .by = iso3) |>
+  filter(ok) |>
+  pull(iso3)
+truth <- pop |>
+  filter(iso3 %in% complete) |>
+  mutate(age_lower = as.numeric(str_sub(age, 1, 2)),
+         age_mid = if_else(age == "80+", MEAN_AGE_80UP, age_lower + 2.5))
 
-# ---- covariates: most recent value up to YEAR ----
-latest <- wdi |>
-  filter(year <= YEAR, !is.na(value), !str_detect(indicator, "^SP\\.POP\\.\\d")) |>
-  slice_max(year, n = 1, by = c(iso3, indicator)) |>
-  select(-year) |>
-  pivot_wider(names_from = indicator, values_from = value) |>
-  rename(pop_total = SP.POP.TOTL, internet_pct = IT.NET.USER.ZS, gdp_pc_ppp = NY.GDP.PCAP.PP.KD,
-         urban_pct = SP.URB.TOTL.IN.ZS, life_exp = SP.DYN.LE00.IN, tertiary_enrol_pct = SE.TER.ENRR)
+# ---- internet share for the four years ----
+# WDI as published, 2005-2025. Per country on the logit scale: observed value if available,
+# linear interpolation between observations, beyond the last (before the first) observation a
+# linear trend fitted to the last (first) five observations, never decreasing and at most
+# MAX_TREND per year (some countries jumped in their last observed years).
+# Countries with fewer than two observations: the region median of the other countries.
+fill_logit <- function(year, y, target) {
+  ok <- which(!is.na(y))[order(year[!is.na(y)])]
+  year <- year[ok]
+  y <- y[ok]
+  if (length(y) < 2) return(rep(NA_real_, length(target)))
+  out <- approx(year, y, xout = target)$y
+  trend <- function(i) min(max(0, coef(lm(y[i] ~ year[i]))[2]), MAX_TREND)
+  n <- length(y)
+  late <- target > max(year)
+  early <- target < min(year)
+  out[late] <- y[n] + trend(max(1, n - 4):n) * (target[late] - year[n])
+  out[early] <- y[1] - trend(1:min(n, 5)) * (year[1] - target[early])
+  out
+}
 
+net_obs <- wdi |>
+  filter(indicator == "IT.NET.USER.ZS") |>
+  mutate(logit = qlogis(pmin(pmax(value, 0.5), 99.5) / 100))
+
+net <- tibble(iso3 = complete) |>
+  left_join(select(countries, iso3, region), by = "iso3") |>
+  mutate(logit = map(iso3, \(c) {
+    o <- filter(net_obs, iso3 == c)
+    tibble(year = YEARS, logit = fill_logit(o$year, o$logit, YEARS))
+  })) |>
+  unnest(logit) |>
+  mutate(imputed = is.na(logit),
+         logit = coalesce(logit, median(logit, na.rm = TRUE)), .by = c(region, year)) |>
+  mutate(net = plogis(logit)) |>
+  select(iso3, year, net, net_imputed = imputed)
+
+# ---- apply the bias ----
+truth <- truth |>
+  left_join(net, by = c("iso3", "year")) |>
+  left_join(select(countries, iso3, country), by = "iso3") |>
+  mutate(age_factor = pmin(pmax((age_mid - AGE_ZERO) / (AGE_FULL - AGE_ZERO), 0), 1),
+         coverage = age_factor * net,
+         users_raw = round(pop * coverage, 2)) |>     # the web API stores the same values
+  select(year, iso3, country, sex, age, pop, net, net_imputed, age_factor, coverage, users_raw) |>
+  arrange(year, iso3, sex, age)
+
+# ---- "previously scraped" dataset: what the Ads Manager returned ----
+# Same rounding as web/api/lib.php signif2() (half away from zero) and the same floor.
+signif2 <- function(x) {
+  f <- 10^(floor(log10(x)) - 1)
+  floor(x / f + 0.5) * f
+}
+
+by_age <- truth |>
+  mutate(age = if_else(age %in% SCRAPE_AGES, age, "65+")) |>
+  summarise(users = sum(users_raw), .by = c(year, iso3, country, sex, age))
+
+scraped <- bind_rows(
+  by_age |> mutate(gender = if_else(sex == "female", "f", "m")),
+  by_age |> summarise(users = sum(users), .by = c(year, iso3, country, age)) |> mutate(gender = "all")
+) |>
+  mutate(interest = NA_character_,
+         MAU = pmax(signif2(users), FLOOR),
+         gender = factor(gender, c("f", "m", "all")),
+         age = factor(age, SCRAPE_AGES)) |>
+  arrange(year, iso3, gender, age) |>
+  select(year, iso3, country, gender, interest, age, MAU)
+
+# ---- covariates for students: WDI as published, 2010-2025 ----
 cov <- countries |>
+  filter(iso3 %in% complete) |>
   select(iso3, country, region, income_group, lat, lon) |>
   mutate(oecd = iso3 %in% OECD) |>
-  left_join(latest, by = "iso3") |>
-  filter(iso3 %in% truth$iso3) |>
-  select(iso3, country, region, income_group, lat, lon, oecd, pop_total, internet_pct,
-         gdp_pc_ppp, urban_pct, life_exp, tertiary_enrol_pct) |>
+  cross_join(tibble(year = 2010:2025)) |>
+  left_join(wdi |> pivot_wider(names_from = indicator, values_from = value), by = c("iso3", "year")) |>
+  rename(pop_total = SP.POP.TOTL, internet_pct = IT.NET.USER.ZS, gdp_pc_ppp = NY.GDP.PCAP.PP.KD,
+         urban_pct = SP.URB.TOTL.IN.ZS, life_exp = SP.DYN.LE00.IN, tertiary_enrol_pct = SE.TER.ENRR) |>
   mutate(across(c(internet_pct, urban_pct, life_exp, tertiary_enrol_pct), \(x) round(x, 1)),
          gdp_pc_ppp = round(gdp_pc_ppp))
 
-# internal imputation of the internet share (students see the missing values)
-imp <- cov |>
-  mutate(logit_net = qlogis(pmin(pmax(internet_pct, 1), 99.5) / 100),
-         log_gdp = log(gdp_pc_ppp),
-         across(c(log_gdp, urban_pct, life_exp), \(x) replace_na(x, mean(x, na.rm = TRUE))))
-imp_fit <- lm(logit_net ~ region + log_gdp + urban_pct + life_exp, data = imp)
-net_true <- set_names(plogis(coalesce(imp$logit_net, predict(imp_fit, imp))), cov$iso3)
+# ---- validation set for students: true population (de-biased) of 10 random OECD countries ----
+set.seed(2026)
+VALIDATION <- sort(sample(intersect(OECD, complete), 10))
+validation <- truth |>
+  filter(iso3 %in% VALIDATION) |>
+  mutate(gender = if_else(sex == "female", "f", "m"),
+         age = factor(if_else(age %in% SCRAPE_AGES, age, "65+"), SCRAPE_AGES)) |>
+  summarise(pop = sum(pop), .by = c(year, iso3, country, gender, age)) |>
+  arrange(year, iso3, gender, age)
 
-# ---- random draws (shared by all variants) ----
-set.seed(SEED)
-z_country <- set_names(rnorm(nrow(cov)), cov$iso3)
-z_noise <- rnorm(nrow(truth))
+# ---- write ----
+stu <- "data/students"
+ins <- "data/instructor"
+dir.create(stu, recursive = TRUE, showWarnings = FALSE)
+dir.create(ins, recursive = TRUE, showWarnings = FALSE)
 
-val1 <- sample(intersect(OECD, cov$iso3), round(0.25 * length(intersect(OECD, cov$iso3))))
-val2 <- cov |>
-  filter(!iso3 %in% val1) |>
-  slice_sample(prop = 0.2, by = region) |>
-  pull(iso3) |>
-  union(val1) |>
-  sort()
+write_csv(scraped, file.path(stu, "connectly_scraped.csv"), na = "")
+write_csv(cov, file.path(stu, "covariates.csv"))
+write_csv(validation, file.path(stu, "validation.csv"))
+write_csv(truth, file.path(ins, "ground_truth_and_bias.csv"))
+write_json(list(truth = "World Bank population estimates and projections (source 40), by sex and 5-year age group",
+                years = YEARS, coverage = "age_factor * net",
+                age_factor = sprintf("(age - %d) / %d at the middle of the age group, 80+ at age %d",
+                                     AGE_ZERO, AGE_FULL - AGE_ZERO, MEAN_AGE_80UP),
+                net = "WDI internet users share; logit interpolation, trend extrapolation (last 5 obs, 0 to MAX_TREND per year)",
+                noise = "none", gender_difference = "none",
+                floor = FLOOR, rounding = "2 significant digits (half away from zero) of the requested sum",
+                max_trend = MAX_TREND, validation = VALIDATION,
+                internet_imputed = sort(unique(net$iso3[net$net_imputed]))),
+           file.path(ins, "bias_parameters.json"), auto_unbox = TRUE, pretty = TRUE)
 
-# ---- apply the bias ----
-make_variant <- function(name, p) {
-  d <- truth |>
-    left_join(select(cov, iso3, country), by = "iso3") |>
-    mutate(
-      net = net_true[iso3],
-      u_country = p$sd_country * z_country[iso3],
-      e_noise = p$sd_noise * z_noise,
-      log_coverage = log(p$base) + p$b_net * log(net) +
-        (sex == "female") * p$b_fem * log(net) + u_country + e_noise,
-      blocked = iso3 %in% names(p$blocked),
-      log_coverage = if_else(blocked, log(p$blocked[iso3]) + e_noise, log_coverage),
-      coverage = exp(log_coverage),
-      users_raw = true_count * coverage,
-      floored = users_raw < FLOOR,
-      users = pmax(signif(users_raw, 2), FLOOR)
-    )
-
-  stu <- file.path("data", name, "students")
-  ins <- file.path("data", name, "instructor")
-  dir.create(stu, recursive = TRUE, showWarnings = FALSE)
-  dir.create(ins, recursive = TRUE, showWarnings = FALSE)
-
-  write_csv(select(d, iso3, country, sex, users), file.path(stu, "connectly_users.csv"))
-  write_csv(cov, file.path(stu, "covariates.csv"))
-  write_csv(filter(d, iso3 %in% val1) |> select(iso3, country, sex, true_count),
-            file.path(stu, "validation_round1.csv"))
-  write_csv(filter(d, iso3 %in% val2) |> select(iso3, country, sex, true_count),
-            file.path(stu, "validation_round2.csv"))
-
-  write_csv(select(d, iso3, country, sex, true_count, users, users_raw, coverage, net,
-                   u_country, e_noise, blocked, floored),
-            file.path(ins, "ground_truth_and_bias.csv"))
-  write_json(c(list(variant = name, seed = SEED, year = YEAR, truth = "WB population aged 50-69",
-                    floor = FLOOR, rounding = "2 significant digits"),
-               p[c("base", "b_net", "b_fem", "sd_country", "sd_noise")],
-               list(blocked = as.list(p$blocked), validation_round1 = sort(val1),
-                    validation_round2 = val2,
-                    imputed_internet = cov$iso3[is.na(cov$internet_pct)])),
-             file.path(ins, "bias_parameters.json"), auto_unbox = TRUE, pretty = TRUE)
-
-  message(sprintf("%-6s: %d rows, floored %d, coverage median %.2f (range %.3f-%.2f)",
-                  name, nrow(d), sum(d$floored), median(d$coverage),
-                  min(d$coverage), max(d$coverage)))
-}
-
-iwalk(VARIANTS, \(p, name) make_variant(name, p))
-message("validation round 1 (", length(val1), "): ", paste(sort(val1), collapse = ", "))
-message("validation round 2: ", length(val2), " countries")
+message(sprintf("%d countries, %d scraped rows (%d at the floor), coverage %.3f-%.2f",
+                length(complete), nrow(scraped), sum(scraped$MAU == FLOOR),
+                min(truth$coverage), max(truth$coverage)))
+message("internet share imputed from region medians: ",
+        paste(sort(unique(net$iso3[net$net_imputed])), collapse = ", "))

@@ -8,7 +8,7 @@
 //   "targeting": {
 //     "countries": ["DEU", "FRA"],     // ISO3 codes, at least one
 //     "genders":   ["female"],         // [] or omitted = all
-//     "age_min": 18, "age_max": 65,    // 18-65, age_max 65 = "65+" (as on Facebook)
+//     "age_min": 20, "age_max": 65,    // 20-65, age_max 65 = "65+" (as on Facebook)
 //     "interests": ["cars", "golf"]    // [] or omitted = no interest filter; several = OR
 //   }
 // }
@@ -57,8 +57,8 @@ foreach ($genders as $g) {
 }
 if (count($genders) === 0) $genders = ['female', 'male'];
 
-// age: like Facebook, 18-65 with age_max = 65 meaning "65+". Users exist only in the
-// 5-year bands of the data file; within a band they are spread evenly over the years.
+// age: like Facebook, age_max = 65 means "65+". Users are stored in the 5-year bands of the
+// data file (the last one open); within a band they are spread evenly over the years.
 $bands = $data['age_bands'];
 $age_min = AGE_MIN;
 $age_max = AGE_MAX;
@@ -72,11 +72,14 @@ if (config()['age_targeting']) {
     }
     $upper = $age_max === AGE_MAX ? PHP_INT_MAX : $age_max;
     foreach ($bands as $k => $b) {
+        if ($b['max'] === null) {            // open band: inside the range only with "65+"
+            $band_frac[$k] = ($upper === PHP_INT_MAX && $age_min <= $b['min']) ? 1.0 : 0.0;
+            continue;
+        }
         $years = max(0, min($b['max'], $upper) - max($b['min'], $age_min) + 1);
         $band_frac[$k] = $years / ($b['max'] - $b['min'] + 1);
     }
 }
-$all_ages = min($band_frac) == 1.0;
 
 // interests
 $interests = $t['interests'] ?? [];
@@ -93,18 +96,15 @@ foreach ($countries as $c) {
     foreach ($genders as $g) {
         $cell = $data['cells'][$c][$g] ?? null;
         if ($cell === null) continue;
-        $age_share = 1.0;
-        if (!$all_ages) {
-            $age_share = 0.0;
-            foreach ($band_frac as $b => $f) $age_share += $f * $cell['age'][$b];
-        }
+        $users = 0.0;
+        foreach ($band_frac as $b => $f) $users += $f * $cell['age'][$b];
         $int_share = 1.0;
         if ($interests) {
             $none = 1.0;
             foreach ($interests as $i) $none *= 1 - $cell['int'][$i];
             $int_share = 1 - $none;
         }
-        $total += $cell['users'] * $age_share * $int_share;
+        $total += $users * $int_share;
     }
 }
 

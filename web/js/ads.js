@@ -10,7 +10,7 @@ const state = {
   objective: 'traffic',
   countries: ['DEU'],
   genders: [],            // [] = all
-  ageMin: 18,
+  ageMin: 20,
   ageMax: 65,             // 65 = "65+"
   interests: [],
   image: null,            // data URL
@@ -142,10 +142,12 @@ const ageLabel = a => a === OPT.age.max && OPT.age.max_is_open ? `${a}+` : `${a}
 
 function renderAge() {
   if (!OPT.age) { $('age-block').hidden = true; return; }
-  const ages = Array.from({ length: OPT.age.max - OPT.age.min + 1 }, (_, i) => OPT.age.min + i);
-  const opts = ages.map(a => `<option value="${a}">${ageLabel(a)}</option>`).join('');
-  $('age-min').innerHTML = opts;
-  $('age-max').innerHTML = opts;
+  const step = OPT.age.step || 1;
+  const lower = Array.from({ length: (OPT.age.max - OPT.age.min) / step + 1 }, (_, i) => OPT.age.min + i * step);
+  const upper = lower.map(a => a === OPT.age.max ? a : a + step - 1);   // 20-24, ..., 60-64, 65+
+  const opts = ages => ages.map(a => `<option value="${a}">${ageLabel(a)}</option>`).join('');
+  $('age-min').innerHTML = opts(lower);
+  $('age-max').innerHTML = opts(upper);
   state.ageMin = OPT.age.min;
   state.ageMax = OPT.age.max;
   $('age-min').value = state.ageMin;
@@ -154,9 +156,10 @@ function renderAge() {
 function onAge(e) {
   let min = +$('age-min').value;
   let max = +$('age-max').value;
-  if (min > max) {   // keep the range valid: move the other end
-    if (e.target.id === 'age-min') max = min;
-    else min = max;
+  if (min > max) {   // keep the range valid: move the other end to the same age group
+    const step = OPT.age.step || 1;
+    if (e.target.id === 'age-min') max = min === OPT.age.max ? min : min + step - 1;
+    else min = max === OPT.age.max ? max : max - step + 1;
     $('age-min').value = min;
     $('age-max').value = max;
   }

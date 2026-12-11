@@ -23,6 +23,7 @@ send_json([
     'countries' => $data['countries'],
     'regions' => $regions,
     'genders' => ['female', 'male'],
-    'age' => config()['age_targeting'] ? ['min' => AGE_MIN, 'max' => AGE_MAX, 'max_is_open' => true] : null,
+    'age' => config()['age_targeting']
+        ? ['min' => AGE_MIN, 'max' => AGE_MAX, 'step' => AGE_STEP, 'max_is_open' => true] : null,
     'interests' => $data['interests'],
 ]);

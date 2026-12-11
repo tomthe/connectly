@@ -208,7 +208,7 @@ const ADS = [
     id: 'kneeler', brand: 'KneelEasy', url: 'kneeleasy.example', img: 'img/ads/kneeler.jpg', emoji: '🌱🧎',
     text: 'The garden kneeler with handles. Getting down is easy. Getting up is now also easy.',
     headline: 'KneelEasy Pro - 39.99 €', cta: 'Shop now',
-    why: 'Age 50-65+ · All countries · Interests: Gardening',
+    why: 'Age 20-65+ · All countries · Interests: Gardening',
   },
   {
     id: 'phone', brand: 'BigButton Mobile', url: 'bigbutton.example', img: 'img/ads/phone.jpg', emoji: '📱🔢',
@@ -220,7 +220,7 @@ const ADS = [
     id: 'glasses', brand: 'Readers Galore', url: 'readersgalore.example', img: 'img/ads/glasses.jpg', emoji: '👓👓👓',
     text: 'Reading glasses in packs of 5: one for the kitchen, one for the car, one for the bedroom and two for on top of your head.',
     headline: '5 pairs for 19.99 €', cta: 'Shop now',
-    why: 'Age 50-65+ · All countries · All interests',
+    why: 'Age 20-65+ · All countries · All interests',
   },
   {
     id: 'demography', brand: 'Rostock Summer School of Demography', url: 'demography-school.example',
@@ -228,7 +228,7 @@ const ADS = [
     text: 'Ever wondered why statisticians are suddenly so interested in you? Learn how population ageing works - ' +
           'and why your Connectly profile is "digital trace data".',
     headline: 'Free online course for the curious', cta: 'Sign up',
-    why: 'Age 50-65+ · Germany · Interests: Demography (a very small audience!)',
+    why: 'Age 20-65+ · Germany · Interests: Demography (a very small audience!)',
   },
 ];
 

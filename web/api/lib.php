@@ -2,8 +2,9 @@
 // Shared helpers for the Connectly "marketing API".
 
 const TOKEN_PATTERN = '/^cx_[0-9a-f]{24}$/';   // any token of this form is valid (set at login)
-const AGE_MIN = 18;                             // selectable ages; AGE_MAX means "AGE_MAX and older"
+const AGE_MIN = 20;                             // selectable ages; AGE_MAX means "AGE_MAX and older"
 const AGE_MAX = 65;
+const AGE_STEP = 5;                             // the Ads Manager offers 5-year steps (the API takes any age)
 
 function config(): array
 {
@@ -11,10 +12,10 @@ function config(): array
     return $cfg ??= require __DIR__ . '/config.php';
 }
 
-// The data file is ~200 kB; decoding it takes ~2 ms. With APCu it is decoded once.
+// The data file is ~220 kB; decoding it takes ~2 ms. With APCu it is decoded once.
 function load_data(): array
 {
-    $file = __DIR__ . '/data/connectly_' . basename(config()['variant']) . '.json';
+    $file = __DIR__ . '/data/connectly.json';
     if (!is_file($file)) {
         fail(500, 'Data file missing on the server. Run R/07_make_web_data.R.');
     }
